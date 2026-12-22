@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html><head><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Heylo</title>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<style>
+*{box-sizing:border-box;font-family:system-ui}body{margin:0;background:#0f0f12;color:#fff}
+header{position:sticky;top:0;background:#17171c;padding:14px;display:flex;justify-content:space-between;align-items:center}
+h1{margin:0;color:#7c5cff}button{background:#7c5cff;color:#fff;border:0;padding:11px 16px;border-radius:12px;font-weight:700}
+input,textarea{width:100%;padding:13px;margin:7px 0;border-radius:12px;border:1px solid #333;background:#1c1c22;color:#fff}
+.wrap{max-width:560px;margin:auto;padding:16px}.card{background:#1c1c22;padding:16px;border-radius:18px;margin:14px 0}
+.small{color:#aaa;font-size:13px}.row{display:flex;gap:10px;align-items:center}.ava{width:42px;height:42px;border-radius:50%;background:#7c5cff;display:grid;place-items:center;font-weight:800;overflow:hidden}
+.ava img{width:100%;height:100%;object-fit:cover}.ghost{background:#2a2a33}
+</style></head><body>
+<header><h1>Heylo</h1><button id="out" class="ghost" style="display:none">Logout</button></header>
+<div class="wrap">
+<div id="auth" class="card">
+<h2>Welcome to Heylo</h2>
+<input id="name" placeholder="Your name (new account)">
+<input id="email" type="email" placeholder="Email">
+<input id="pass" type="password" placeholder="Password">
+<button onclick="signup()" style="width:100%">Create account</button>
+<button onclick="login()" class="ghost" style="width:100%;margin-top:8px">Login</button>
+<button onclick="google()" style="width:100%;margin-top:8px;background:#fff;color:#111">Continue with Google</button>
+<p id="msg" class="small"></p></div>
+<div id="app" style="display:none">
+<div class="card"><div class="row"><div class="ava" id="myAva">H</div><b id="me"></b></div>
+<textarea id="text" placeholder="What's happening?"></textarea>
+<button onclick="post()" style="width:100%">Post</button></div>
+<div id="feed"></div></div>
+</div>
+<script>
+firebase.initializeApp({
+apiKey:"AIzaSyCJSKiCce-yW0lPhch48pLXYYugjLND-MA",
+authDomain:"heylo-5b706.firebaseapp.com",
+projectId:"heylo-5b706",
+storageBucket:"heylo-5b706.firebasestorage.app",
+messagingSenderId:"141377443333",
+appId:"1:141377443333:web:a2c7fd6e06452ff21c6e6c"
+});
+const auth=firebase.auth(),db=firebase.firestore();let user;
+const $=id=>document.getElementById(id);
+async function signup(){try{let r=await auth.createUserWithEmailAndPassword($('email').value,$('pass').value);
+await r.user.updateProfile({displayName:$('name').value||'Heylo User'})}catch(e){$('msg').textContent=e.message}}
+async function login(){try{await auth.signInWithEmailAndPassword($('email').value,$('pass').value)}catch(e){$('msg').textContent=e.message}}
+function google(){auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(e=>$('msg').textContent=e.message)}
+$('out').onclick=()=>auth.signOut();
+auth.onAuthStateChanged(async u=>{user=u;$('auth').style.display=u?'none':'block';$('app').style.display=u?'block':'none';$('out').style.display=u?'block':'none';
+if(!u)return;$('me').textContent=u.displayName||u.email;
+$('myAva').innerHTML=u.photoURL?`<img src="${u.photoURL}">`:(u.displayName||'H')[0].toUpperCase();
+await db.collection('users').doc(u.uid).set({name:u.displayName||'',email:u.email,photo:u.photoURL||''},{merge:true});load()});
+async function post(){let t=$('text').value.trim();if(!t)return;
+await db.collection('posts').add({text:t,uid:user.uid,name:user.displayName||user.email,photo:user.photoURL||'',likes:[],created:firebase.firestore.FieldValue.serverTimestamp()});
+$('text').value=''}
+function load(){db.collection('posts').orderBy('created','desc').onSnapshot(s=>{
